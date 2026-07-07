@@ -1,0 +1,1535 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Cek Faktur — Rekonsiliasi Piutang, Cash &amp; Penjualan</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,650;9..144,800&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+  <style>
+    :root {
+      --paper: #EAF3FB;
+      --paper-2: #DCEBF8;
+      --rule: #C2D9EC;
+      --ink: #152C40;
+      --ink-soft: #547089;
+      --ledger: #1D6FA5;
+      --ledger-2: #12415F;
+      --gold: #C97A2B;
+      --stamp-green: #2C6B45;
+      --stamp-red: #9C3226;
+      --stamp-grey: #6B7B8C;
+      --shadow: rgba(21,44,64,0.12);
+      --navy: #0B2B40;
+      --mismatch-bg: #FDE8E8;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; }
+    body {
+      background-color: var(--paper);
+      background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix type='matrix' values='0 0 0 0 0.08  0 0 0 0 0.16  0 0 0 0 0.24  0 0 0 0.02 0'/></filter><rect width='100%25' height='100%25' filter='url(%23n)'/></svg>");
+      background-blend-mode: normal;
+      color: var(--ink);
+      font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
+
+      font-size: 14px;
+      line-height: 1.5;
+      padding: 20px 20px 60px;
+      min-height: 100vh;
+    }
+    .wrap {
+      max-width: 1400px;
+      margin: 0 auto;
+      padding: 0 12px;
+    }
+
+    /* ---------- Header navy ---------- */
+    header.hero {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 20px;
+      background-color: var(--navy);
+      padding: 12px 20px;
+      border-radius: 4px;
+      margin-bottom: 20px;
+      flex-wrap: wrap;
+    }
+    .hero-title { flex: 0 0 auto; }
+    .hero-title h1 {
+      font-family: 'Fraunces', serif;
+      font-weight: 800;
+      font-size: clamp(20px, 2.2vw, 26px);
+      letter-spacing: -0.01em;
+      margin: 0;
+      color: #ffffff;
+    }
+
+    /* Judul halaman: samakan style seperti Dashboard */
+    .page-title {
+      font-family: 'Fraunces', serif;
+      font-weight: 800;
+      font-size: clamp(20px, 2.2vw, 26px);
+      letter-spacing: -0.01em;
+      margin: 0;
+      color: #ffffff;
+    }
+
+    /* Tombol Dashboard */
+    .btn-dashboard {
+      font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
+
+      font-size: 13px;
+      color: #ffffff;
+      background: rgba(255,255,255,0.15);
+      padding: 6px 16px;
+      border-radius: 3px;
+      text-decoration: none;
+      transition: background 0.15s;
+      white-space: nowrap;
+    }
+    .btn-dashboard:hover {
+      background: rgba(255,255,255,0.30);
+    }
+
+    /* ---------- Tombol upload ---------- */
+    .hero-uploads {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+      flex: 0 0 auto;
+    }
+    .dropzone {
+      background: rgba(255, 255, 255, 0.10);
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      border-radius: 3px;
+      padding: 5px 16px;
+      min-width: auto;
+      width: auto;
+      flex: none;
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s;
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      white-space: nowrap;
+    }
+    .dropzone:hover { background: rgba(255, 255, 255, 0.20); }
+    .dropzone.loaded { border-color: #6a9fb5; }
+    .dz-title {
+      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace;
+
+      font-size: 12px;
+      font-weight: 500;
+      color: #ffffff;
+      letter-spacing: 0.03em;
+    }
+    .dz-file {
+      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace;
+
+
+      font-size: 11px;
+      color: #a0c4e8;
+      background: none;
+      padding: 0;
+      margin: 0;
+      display: none;
+      max-width: 180px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .dz-file.show { display: inline-block; }
+    .dz-label, .dz-sub, .dz-warn { display: none; }
+    input[type="file"] { display: none; }
+
+    @media (max-width: 820px) {
+      header.hero { flex-direction: column; align-items: stretch; }
+      .hero-uploads { width: 100%; flex-direction: column; }
+      .dropzone { width: 100%; justify-content: center; }
+    }
+
+    /* ---------- Tabs ---------- */
+    .tabs-container {
+      width: 100%;
+      margin-bottom: 24px;
+    }
+    .tabs-header {
+      display: flex;
+      gap: 4px;
+      border-bottom: 2px solid var(--ink);
+      flex-wrap: wrap;
+    }
+    .tab-btn {
+      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace;
+
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      padding: 10px 20px 8px;
+      background: var(--paper-2);
+      border: 2px solid var(--rule);
+      border-bottom: none;
+      border-radius: 4px 4px 0 0;
+      cursor: pointer;
+      color: var(--ink-soft);
+      transition: all 0.15s ease;
+      position: relative;
+      top: 2px;
+    }
+    .tab-btn:hover { background: var(--paper); color: var(--ink); }
+    .tab-btn.active {
+      background: var(--paper);
+      color: var(--ledger-2);
+      border-color: var(--ink);
+      border-bottom: 2px solid var(--paper);
+      top: 0;
+      padding-bottom: 10px;
+      font-weight: 700;
+    }
+    .tab-pane {
+      display: none;
+      padding-top: 14px;
+      width: 100%;
+    }
+    .tab-pane.active { display: block; }
+
+    /* ---------- Section ---------- */
+    section.block {
+      margin-bottom: 30px;
+      width: 100%;
+    }
+    .block-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 12px;
+      border-bottom: 2px solid var(--ink);
+      padding-bottom: 6px;
+      margin-bottom: 12px;
+      flex-wrap: wrap;
+    }
+    .block-head h2 {
+      font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
+      font-weight: 400;
+
+      font-size: 16px;
+      margin: 0;
+      color: var(--ledger-2);
+    }
+    .block-head .sub {
+      color: var(--ink-soft);
+      font-size: 11px;
+    }
+
+    /* ---------- Toolbar dengan chip lebar ---------- */
+    .toolbar {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      flex-wrap: wrap;
+      margin-bottom: 12px;
+    }
+    .chip {
+      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace;
+
+      font-size: 13px;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      padding: 6px 22px;
+      border: 2px solid var(--ink);
+      border-radius: 30px;
+      background: transparent;
+      cursor: pointer;
+      color: var(--ink);
+      transition: all 0.15s ease;
+    }
+    .chip.active {
+      background: var(--ink);
+      color: var(--paper);
+      border-color: var(--ink);
+      box-shadow: 0 2px 6px rgba(21,44,64,0.2);
+    }
+    .chip:hover {
+      background: var(--ink-soft);
+      color: var(--paper);
+      border-color: var(--ink-soft);
+    }
+    .sales-filter {
+      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace;
+      font-size: 12px;
+      border: 1px solid var(--rule);
+      background: var(--paper);
+      padding: 6px 12px;
+      border-radius: 20px;
+      min-width: 160px;
+      outline: none;
+      color: var(--ink);
+      cursor: pointer;
+    }
+    .sales-filter:focus {
+      border-color: var(--ledger);
+      box-shadow: 0 0 0 2px rgba(29,111,165,0.2);
+    }
+    .search {
+      margin-left: auto;
+      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace;
+
+      font-size: 12px;
+      border: 1px solid var(--rule);
+      background: var(--paper);
+      padding: 6px 14px;
+      border-radius: 20px;
+      min-width: 200px;
+      outline: none;
+    }
+    .search:focus {
+      border-color: var(--ledger);
+      box-shadow: 0 0 0 2px rgba(29,111,165,0.2);
+    }
+    @media (max-width: 640px) {
+      .search { margin-left: 0; width: 100%; }
+      .sales-filter { width: 100%; }
+      .chip { padding: 5px 16px; font-size: 12px; }
+    }
+
+    /* ---------- Tabel ---------- */
+    table.ledger {
+      width: 100%;
+      border-collapse: collapse;
+      background: var(--paper);
+      font-size: 12px;
+    }
+    table.ledger th {
+      text-align: left;
+      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace;
+
+      font-size: 10px;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--ink-soft);
+      border-bottom: 2px solid var(--ink);
+      padding: 8px 10px;
+      white-space: nowrap;
+      position: sticky;
+      top: 0;
+      background: var(--paper);
+      z-index: 1;
+    }
+    table.ledger td {
+      padding: 8px 10px;
+      border-bottom: 1px solid var(--rule);
+      vertical-align: middle;
+    }
+    table.ledger tr:hover td { background: rgba(29, 111, 165, 0.06); }
+    td.mono, th.mono { font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace; }
+
+    .empty-row td {
+      color: var(--ink-soft);
+      font-style: italic;
+      text-align: center;
+      padding: 24px;
+    }
+    tr.mismatch td {
+      background-color: var(--mismatch-bg) !important;
+    }
+    tr.mismatch:hover td {
+      background-color: #fcd0d0 !important;
+    }
+
+    .stamp {
+      display: inline-block;
+      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace;
+
+      font-weight: 600;
+      font-size: 10px;
+      letter-spacing: 0.09em;
+      text-transform: uppercase;
+      padding: 2px 10px;
+      border-radius: 3px;
+      border: 2px solid currentColor;
+      transform: rotate(-2deg);
+      mix-blend-mode: multiply;
+    }
+    .stamp.ok { color: var(--stamp-green); }
+    .stamp.no { color: var(--stamp-red); transform: rotate(2deg); }
+    .stamp.batal { color: var(--stamp-grey); transform: rotate(0deg); border-color: var(--stamp-grey); opacity: 0.7; }
+
+    .table-scroll {
+      max-height: 500px;
+      overflow: auto;
+      border: 1px solid var(--rule);
+    }
+    .table-scroll table.ledger th {
+      position: sticky;
+      top: 0;
+      background: var(--paper);
+      z-index: 1;
+    }
+
+    /* ---------- Pagination ---------- */
+    .pagination {
+      display: flex;
+      align-items: center;
+
+      justify-content: center;
+      gap: 5px;
+      flex-wrap: wrap;
+      padding: 12px 0 4px;
+      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace;
+      font-size: 12px;
+
+    }
+    .pagination button {
+      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace;
+      font-size: 11.5px;
+
+      padding: 4px 10px;
+      border: 1px solid var(--rule);
+      background: var(--paper);
+      border-radius: 2px;
+      cursor: pointer;
+      color: var(--ink);
+    }
+    .pagination button:hover { background: var(--ledger); color: var(--paper); }
+    .pagination button.active { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+    .pagination button:disabled { opacity: 0.4; cursor: not-allowed; }
+    .pagination .info {
+      color: var(--ink-soft);
+      font-size: 11px;
+      padding: 0 6px;
+    }
+
+    /* ---------- Override controls ---------- */
+    .override-select {
+      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace;
+
+
+      font-size: 10px;
+      padding: 2px 4px;
+      border: 1px solid var(--rule);
+      border-radius: 2px;
+      background: var(--paper);
+      color: var(--ink);
+      cursor: pointer;
+      width: 100%;
+      min-width: 90px;
+    }
+    .override-select:focus { outline: 1px solid var(--ledger); border-color: var(--ledger); }
+    .note-input {
+      font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
+
+      font-size: 10px;
+      padding: 2px 4px;
+      border: 1px solid var(--rule);
+      border-radius: 2px;
+      background: transparent;
+      color: var(--ink);
+      width: 100%;
+      min-width: 100px;
+    }
+    .note-input:focus { outline: 1px solid var(--ledger); border-color: var(--ledger); background: #ffffff; }
+    .note-input::placeholder { color: var(--ink-soft); opacity: 0.6; }
+
+    /* ---------- Download buttons ---------- */
+    .download-group {
+      display: flex;
+      justify-content: center;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin: 12px 0 6px;
+    }
+    .download-btn {
+      font-family: 'Fraunces', serif;
+      font-weight: 650;
+      font-size: 14px;
+      color: var(--paper);
+      background: var(--ledger-2);
+      border: none;
+      padding: 10px 24px;
+      border-radius: 2px;
+      cursor: pointer;
+      letter-spacing: 0.01em;
+      box-shadow: 0 2px 0 var(--ink);
+      transition: all 0.1s ease;
+    }
+    .download-btn:hover { background: var(--ledger); }
+    .download-btn:active {
+      transform: translateY(2px);
+      box-shadow: 0 0px 0 var(--ink);
+    }
+    .download-btn.cash { background: #1D6FA5; }
+    .download-btn.piutang { background: #A56B1D; }
+
+    .priv-note {
+      text-align: center;
+      color: var(--ink-soft);
+      font-size: 11px;
+      max-width: 480px;
+      margin: 0 auto 6px;
+    }
+
+    /* ---------- Raw data & others ---------- */
+    details.raw {
+      background: var(--paper-2);
+      border: 1px solid var(--rule);
+      border-radius: 2px;
+      margin-bottom: 10px;
+    }
+    details.raw summary {
+      cursor: pointer;
+      padding: 10px 14px;
+      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace;
+
+
+      font-size: 11.5px;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: var(--ledger-2);
+      list-style: none;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    details.raw summary::-webkit-details-marker { display: none; }
+    details.raw summary::after { content: '+'; font-size: 14px; color: var(--ink-soft); }
+    details.raw[open] summary::after { content: '–'; }
+    details.raw .table-scroll {
+      border-top: 1px solid var(--rule);
+      border-left: none;
+      border-right: none;
+      border-bottom: none;
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 60px 20px;
+      color: var(--ink-soft);
+    }
+    .empty-state .big {
+      font-family: 'Fraunces', serif;
+      font-size: 18px;
+      color: var(--ledger-2);
+      margin-bottom: 6px;
+    }
+    .upload-status-list {
+      margin: 20px auto 0;
+      display: inline-flex;
+      flex-direction: column;
+      gap: 8px;
+      text-align: left;
+    }
+    .upload-status-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace;
+      font-size: 12.5px;
+    }
+    .upload-status-item .badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      font-size: 11px;
+      flex: none;
+    }
+    .upload-status-item.ok .badge {
+      background: var(--stamp-green);
+      color: #fff;
+    }
+    .upload-status-item.pending .badge {
+      background: var(--rule);
+      color: var(--ink-soft);
+    }
+    .upload-status-item.ok .label { color: var(--stamp-green); }
+    .upload-status-item.pending .label { color: var(--ink-soft); }
+    .upload-status-note {
+      margin-top: 10px;
+      font-size: 12px;
+      color: var(--ink-soft);
+    }
+
+    .month-filter {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 16px;
+      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace;
+
+      font-size: 11.5px;
+      color: var(--ink-soft);
+    }
+    .month-filter label {
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      font-size: 10px;
+    }
+    .month-filter select {
+      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace;
+
+      font-size: 11.5px;
+      color: var(--ink);
+      border: 1px solid var(--rule);
+      background: var(--paper);
+      padding: 5px 10px;
+      border-radius: 2px;
+      cursor: pointer;
+    }
+
+    footer {
+      text-align: center;
+      color: var(--ink-soft);
+      font-size: 11px;
+      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace;
+
+      margin-top: 40px;
+      letter-spacing: 0.04em;
+    }
+    footer span { opacity: 0.7; }
+
+    #resetBtn {
+      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace;
+
+      font-size: 10px;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      background: none;
+      border: 1px solid var(--stamp-red);
+      color: var(--stamp-red);
+      padding: 4px 12px;
+      border-radius: 2px;
+      cursor: pointer;
+      margin-left: 12px;
+    }
+    #resetBtn:hover { background: var(--stamp-red); color: var(--paper); }
+
+    @media (max-width: 640px) {
+      body { padding: 12px 8px 40px; }
+      .wrap { padding: 0 4px; }
+      .tab-btn { padding: 8px 12px 6px; font-size: 10px; }
+      table.ledger { font-size: 11px; }
+      table.ledger th, table.ledger td { padding: 5px 6px; }
+      .dropzone { padding: 4px 12px; }
+      .dz-title { font-size: 11px; }
+      .block-head h2 { font-size: 14px; }
+      .override-select { min-width: 70px; font-size: 9px; }
+      .note-input { min-width: 70px; font-size: 9px; }
+      .chip { padding: 4px 14px; font-size: 11px; }
+      .download-btn { font-size: 12px; padding: 8px 16px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+
+    <!-- ========== HEADER dengan tombol Dashboard ========== -->
+    <header class="hero">
+<div style="display:flex; align-items:center; gap:20px; flex-wrap:wrap; width:100%;">
+        
+        <div class="hero-title"><h1 class="page-title">Cek Faktur</h1></div>
+        <div style="display:flex; gap:12px; align-items:center; margin-left:auto; flex-wrap:wrap;">
+<a href="Dashboard.html" class="btn-dashboard">← Dashboard</a>
+          <div class="hero-uploads">
+            <div class="dropzone" id="dz-laporan">
+              <input type="file" id="file-laporan" accept=".xlsx,.xls">
+              <span class="dz-title">Upload Laporan Uang Masuk Harian</span>
+              <span class="dz-file" id="dz-laporan-file"></span>
+              <span class="dz-warn" id="dz-laporan-warn"></span>
+            </div>
+            <div class="dropzone" id="dz-penjualan">
+              <input type="file" id="file-penjualan" accept=".xlsx,.xls">
+              <span class="dz-title">Upload Data Penjualan</span>
+              <span class="dz-file" id="dz-penjualan-file"></span>
+              <span class="dz-warn" id="dz-penjualan-warn"></span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <div id="results">
+      <div class="empty-state" id="emptyState">
+        <div class="big">Belum ada data untuk dicocokkan</div>
+        <div>Upload kedua berkas di pojok kanan atas — hasil ekstraksi &amp; pencocokan faktur akan tampil otomatis di sini.</div>
+      </div>
+    </div>
+
+    <footer>
+      <span>Gajah Mas Cek Faktur by Hamung 2026</span>
+      <button id="resetBtn">Hapus Data</button>
+    </footer>
+  </div>
+
+  <!-- ========== SCRIPT (tidak berubah) ========== -->
+  <script>
+    /* ============================================================
+       STORAGE KEYS
+       ============================================================ */
+    const STATE_KEY = 'cekFakturState';
+    const OVERRIDE_KEY = 'cekFakturOverrides';
+
+    /* ============================================================
+       PARSING LOGIC (sama seperti sebelumnya)
+       ============================================================ */
+    const SHEET_HARIAN_RE = /^\d{1,2}-\d{1,2}$/;
+    function isSheetHarian(name) { return SHEET_HARIAN_RE.test((name || '').trim()); }
+    function bulanDariNamaSheet(name) {
+      const m = (name || '').trim().match(/^(\d{1,2})-(\d{1,2})$/);
+      return m ? m[2].padStart(2, '0') : null;
+    }
+    const NAMA_BULAN = {
+      '01':'Januari','02':'Februari','03':'Maret','04':'April','05':'Mei','06':'Juni',
+      '07':'Juli','08':'Agustus','09':'September','10':'Oktober','11':'November','12':'Desember',
+    };
+    function formatTanggal(v) {
+      if (v instanceof Date && !isNaN(v)) {
+        const dd = String(v.getDate()).padStart(2,'0');
+        const mm = String(v.getMonth()+1).padStart(2,'0');
+        const yyyy = v.getFullYear();
+        return `${dd}/${mm}/${yyyy}`;
+      }
+      return (v === undefined) ? null : v;
+    }
+    function sheetRows(ws) {
+      return XLSX.utils.sheet_to_json(ws, { header: 1, raw: true, defval: null });
+    }
+    function extractFromSheetHarian(rows, sheetName) {
+      let section = null;
+      const piutang = [], cash = [];
+      for (const row of rows) {
+        const kolB = row[1] ?? null;
+        const kolC = row[2] ?? null;
+        const kolD = row[3] ?? null;
+        const kolE = row[4] ?? null;
+        const kolG = row[6] ?? null;
+        const teksB = (typeof kolB === 'string') ? kolB.toUpperCase().trim() : '';
+        if (teksB.includes('PIUTANG TEMPO')){ section = 'PIUTANG'; continue; }
+        if (teksB.includes('CASH DROPPING')){ section = 'CASH'; continue; }
+        if (kolD === null || teksB === 'NO' || teksB === 'TOTAL' || teksB === 'TOTAL '){ continue; }
+        if (typeof kolB !== 'number'){ continue; }
+        const baris = {
+          Sheet: sheetName,
+          'No Faktur': String(kolD).trim(),
+          'Tanggal Faktur': formatTanggal(kolG),
+          'Nama Toko': kolE,
+          'Sales/Dropping': kolC,
+          _bln: bulanDariNamaSheet(sheetName),
+        };
+        if (section === 'PIUTANG') piutang.push(baris);
+        else if (section === 'CASH') cash.push(baris);
+      }
+      return { piutang, cash };
+    }
+    function findHeaderIdx(header, candidates) {
+      const norm = s => (s || '').toString().toUpperCase().replace(/\s+/g,'');
+      for (const cand of candidates) {
+        const target = norm(cand);
+        for (let i=0;i<header.length;i++) {
+          if (norm(header[i]) === target) return i;
+        }
+      }
+      return null;
+    }
+    function cariBarisHeaderPenjualan(rows) {
+      // Cari baris yang benar-benar berisi header (mengandung kolom "Faktur" & "Pembayaran"),
+      // supaya tahan terhadap baris kosong/judul di atas header seperti pada file PENJUALAN.xlsx
+      for (let i = 0; i < rows.length; i++) {
+        const row = rows[i];
+        if (!row) continue;
+        const cellsUpper = row.map(c => (c === null || c === undefined) ? '' : String(c).trim().toUpperCase());
+        const hasFaktur = cellsUpper.some(c => c.includes('FAKTUR'));
+        const hasPembayaran = cellsUpper.some(c => c.includes('PEMBAYARAN'));
+        if (hasFaktur && hasPembayaran) return i;
+      }
+      return -1;
+    }
+    function extractFromPenjualanSheet(rows) {
+      if (!rows.length) return { tempo: [], cash: [] };
+      const headerRowIdx = cariBarisHeaderPenjualan(rows);
+      if (headerRowIdx === -1) return { tempo: [], cash: [] };
+      const header = rows[headerRowIdx].map(c => c === null || c === undefined ? '' : String(c).trim());
+      const iTgl = findHeaderIdx(header, ['Tanggal']);
+      const iFaktur = findHeaderIdx(header, ['No.Faktur','NoFaktur','No Faktur']);
+      const iSales = findHeaderIdx(header, ['Sales']);
+      const iCustomer = findHeaderIdx(header, ['Customer']);
+      const iBayar = findHeaderIdx(header, ['Pembayaran']);
+      const tempo = [], cash = [];
+      const seen = new Set();
+      for (let r=headerRowIdx+1;r<rows.length;r++) {
+        const row = rows[r];
+        if (!row) continue;
+        const noFaktur = (iFaktur !== null) ? row[iFaktur] : null;
+        if (noFaktur === null || noFaktur === undefined || noFaktur === '') continue;
+        const noFakturKey = String(noFaktur);
+        if (seen.has(noFakturKey)) continue;
+        seen.add(noFakturKey);
+        const jenisRaw = (iBayar !== null && row[iBayar] !== null && row[iBayar] !== undefined) ? String(row[iBayar]).trim().toUpperCase() : '';
+        const tglRaw = iTgl !== null ? row[iTgl] : null;
+        const baris = {
+          'No Faktur': String(noFaktur).trim(),
+          'Tanggal Faktur': formatTanggal(tglRaw),
+          Sales: iSales !== null ? row[iSales] : null,
+          Customer: iCustomer !== null ? row[iCustomer] : null,
+          _bln: (tglRaw instanceof Date && !isNaN(tglRaw)) ? String(tglRaw.getMonth()+1).padStart(2,'0') : null,
+        };
+        if (jenisRaw === 'TEMPO') tempo.push(baris);
+        else if (jenisRaw === 'CASH') cash.push(baris);
+      }
+      return { tempo, cash };
+    }
+    function normalisasiNoFaktur(v) {
+      const digitOnly = String(v).replace(/\D/g,'');
+      const stripped = digitOnly.replace(/^0+/,'');
+      return stripped || digitOnly || String(v);
+    }
+    function normalisasiSales(v) {
+      return (v === null || v === undefined) ? '' : String(v).trim().toUpperCase();
+    }
+    function bandingkanFaktur(listA, labelA, listB, labelB, salesKeyA = 'Sales/Dropping', salesKeyB = 'Sales') {
+      const mapA = new Map();
+      for (const item of listA) {
+        const key = normalisasiNoFaktur(item['No Faktur']);
+        if (!mapA.has(key)) mapA.set(key, item);
+      }
+      const mapB = new Map();
+      for (const item of listB) {
+        const key = normalisasiNoFaktur(item['No Faktur']);
+        if (!mapB.has(key)) mapB.set(key, item);
+      }
+      const allKeys = new Set([...mapA.keys(), ...mapB.keys()]);
+      const rows = [];
+      for (const key of allKeys) {
+        const a = mapA.get(key), b = mapB.get(key);
+        let status;
+        if (a && b) status = 'COCOK';
+        else if (a && !b) status = `TIDAK COCOK - hanya ada di ${labelA}`;
+        else status = `TIDAK COCOK - hanya ada di ${labelB}`;
+        const tgl = a ? a['Tanggal Faktur'] : (b ? b['Tanggal Faktur'] : null);
+        const salesA = a ? a[salesKeyA] : null;
+        const salesB = b ? b[salesKeyB] : null;
+        let salesStatus = '-';
+        if (a && b) {
+          salesStatus = (normalisasiSales(salesA) === normalisasiSales(salesB) && normalisasiSales(salesA) !== '') ? 'SESUAI' : 'BEDA';
+        }
+        rows.push({
+          'No Faktur': a ? a['No Faktur'] : b['No Faktur'],
+          'Tanggal Faktur': tgl,
+          [`No Faktur di ${labelA}`]: a ? a['No Faktur'] : null,
+          [`Sales di ${labelA}`]: salesA,
+          [`No Faktur di ${labelB}`]: b ? b['No Faktur'] : null,
+          [`Sales di ${labelB}`]: salesB,
+          Status: status,
+          'Sales Cocok': salesStatus,
+        });
+      }
+      rows.sort((x, y) => x.Status.localeCompare(y.Status) || String(x['No Faktur']).localeCompare(String(y['No Faktur'])));
+      return rows;
+    }
+
+    /* ============================================================
+       STATE & OVERRIDE
+       ============================================================ */
+    let RAW_DATA = null;
+    let CURRENT_BULAN = 'all';
+    let AVAILABLE_MONTHS = [];
+    let LAST_RESULT = null;
+
+    let OVERRIDES = {};
+
+    function loadOverrides() {
+      try {
+        const raw = localStorage.getItem(OVERRIDE_KEY);
+        if (raw) OVERRIDES = JSON.parse(raw);
+        else OVERRIDES = {};
+      } catch(e) { OVERRIDES = {}; }
+    }
+    function saveOverrides() {
+      try {
+        localStorage.setItem(OVERRIDE_KEY, JSON.stringify(OVERRIDES));
+      } catch(e) {}
+    }
+    function getEffectiveStatus(row, tabKey) {
+      const key = tabKey + '_' + row['No Faktur'];
+      const ov = OVERRIDES[key];
+      if (ov && ov.status) return ov.status;
+      if (row.Status === 'COCOK') return 'COCOK';
+      return 'TIDAK COCOK';
+    }
+    function getNotes(row, tabKey) {
+      const key = tabKey + '_' + row['No Faktur'];
+      return OVERRIDES[key]?.notes || '';
+    }
+    function setOverride(row, tabKey, status, notes) {
+      const key = tabKey + '_' + row['No Faktur'];
+      if (!status && !notes) {
+        delete OVERRIDES[key];
+      } else {
+        if (!OVERRIDES[key]) OVERRIDES[key] = {};
+        if (status !== undefined) OVERRIDES[key].status = status;
+        if (notes !== undefined) OVERRIDES[key].notes = notes;
+        if (!OVERRIDES[key].status && !OVERRIDES[key].notes) delete OVERRIDES[key];
+      }
+      saveOverrides();
+    }
+
+    /* ============================================================
+       FUNGSI UPLOAD & PROSES
+       ============================================================ */
+    const state = { laporan: null, penjualan: null, laporanName: '', penjualanName: '' };
+
+    function readWorkbook(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = e => {
+          try { resolve(XLSX.read(e.target.result, { type: 'array', cellDates: true })); }
+          catch(err) { reject(err); }
+        };
+        reader.onerror = () => reject(reader.error);
+        reader.readAsArrayBuffer(file);
+      });
+    }
+
+    function wireDropzone(dzId, inputId, fileLabelId, warnId, onLoaded) {
+      const dz = document.getElementById(dzId);
+      const input = document.getElementById(inputId);
+      const fileLabel = document.getElementById(fileLabelId);
+      const warn = document.getElementById(warnId);
+      dz.addEventListener('click', () => input.click());
+      dz.addEventListener('dragover', e => { e.preventDefault(); dz.classList.add('drag'); });
+      dz.addEventListener('dragleave', () => dz.classList.remove('drag'));
+      dz.addEventListener('drop', e => {
+        e.preventDefault(); dz.classList.remove('drag');
+        if (e.dataTransfer.files.length) handleFile(e.dataTransfer.files[0]);
+      });
+      input.addEventListener('change', e => {
+        if (e.target.files.length) handleFile(e.target.files[0]);
+      });
+      async function handleFile(file) {
+        fileLabel.textContent = file.name;
+        fileLabel.title = file.name;
+        fileLabel.classList.add('show');
+        warn.classList.remove('show');
+        dz.classList.add('loaded');
+        try {
+          const wb = await readWorkbook(file);
+          onLoaded(wb, file.name, warn);
+        } catch(err) {
+          warn.textContent = 'Gagal membaca file: ' + err.message;
+          warn.classList.add('show');
+        }
+      }
+    }
+
+    wireDropzone('dz-laporan','file-laporan','dz-laporan-file','dz-laporan-warn', (wb, name, warn) => {
+      const adaSheetHarian = wb.SheetNames.some(isSheetHarian);
+      if (!adaSheetHarian) warn.classList.add('show');
+      state.laporan = wb; state.laporanName = name;
+      maybeProcess();
+    });
+    wireDropzone('dz-penjualan','file-penjualan','dz-penjualan-file','dz-penjualan-warn', (wb, name, warn) => {
+      let ok = false;
+      for (const sn of wb.SheetNames) {
+        const ws = wb.Sheets[sn];
+        const rows = sheetRows(ws);
+        if (!rows.length) continue;
+        if (cariBarisHeaderPenjualan(rows) !== -1) { ok = true; break; }
+      }
+      if (!ok) warn.classList.add('show');
+      state.penjualan = wb; state.penjualanName = name;
+      maybeProcess();
+    });
+
+    function maybeProcess() {
+      if (state.laporan && state.penjualan) {
+        processAll();
+      } else {
+        // Belum lengkap: tetap tampilkan keterangan file mana yang sudah/belum diunggah.
+        updateUploadStatus();
+      }
+    }
+
+    function updateUploadStatus() {
+      // Hanya relevan selama belum ada hasil olahan (RAW_DATA null) — begitu kedua file
+      // lengkap, processAll() akan menggantikan #results dengan tabel hasil.
+      if (RAW_DATA) return;
+      const emptyState = document.getElementById('emptyState');
+      if (!emptyState) return;
+      const items = [
+        { done: !!state.laporan, name: state.laporanName, label: 'Laporan Uang Masuk Harian' },
+        { done: !!state.penjualan, name: state.penjualanName, label: 'Data Penjualan' },
+      ];
+      const anyUploaded = items.some(it => it.done);
+      if (!anyUploaded) {
+        emptyState.innerHTML = `
+          <div class="big">Belum ada data untuk dicocokkan</div>
+          <div>Upload kedua berkas di pojok kanan atas — hasil ekstraksi &amp; pencocokan faktur akan tampil otomatis di sini.</div>`;
+        return;
+      }
+      const listHtml = items.map(it => {
+        if (it.done) {
+          return `<div class="upload-status-item ok"><span class="badge">✓</span><span class="label">${esc(it.label)} berhasil diunggah — ${esc(it.name)}</span></div>`;
+        }
+        return `<div class="upload-status-item pending"><span class="badge">…</span><span class="label">${esc(it.label)} belum diunggah</span></div>`;
+      }).join('');
+      emptyState.innerHTML = `
+        <div class="big">Data berhasil diunggah sebagian</div>
+        <div class="upload-status-list">${listHtml}</div>
+        <div class="upload-status-note">Kedua berkas harus diunggah agar aplikasi bisa memproses dan mencocokkan data.</div>`;
+    }
+
+    document.getElementById('resetBtn').addEventListener('click', () => {
+      const adaData = state.laporan || state.penjualan || RAW_DATA;
+      if (!adaData) return;
+      const yakin = confirm('Yakin ingin menghapus semua data dan override?');
+      if (!yakin) return;
+      resetAll();
+    });
+
+    function resetAll() {
+      state.laporan = null; state.penjualan = null; state.laporanName = ''; state.penjualanName = '';
+      RAW_DATA = null; LAST_RESULT = null; CURRENT_BULAN = 'all'; AVAILABLE_MONTHS = [];
+      OVERRIDES = {};
+      localStorage.removeItem(STATE_KEY);
+      localStorage.removeItem(OVERRIDE_KEY);
+      document.getElementById('file-laporan').value = '';
+      document.getElementById('file-penjualan').value = '';
+      for (const k of ['laporan','penjualan']) {
+        document.getElementById('dz-'+k).classList.remove('loaded');
+        const fileLabel = document.getElementById('dz-'+k+'-file');
+        fileLabel.classList.remove('show'); fileLabel.textContent = '';
+        document.getElementById('dz-'+k+'-warn').classList.remove('show');
+      }
+      document.getElementById('results').innerHTML = `
+        <div class="empty-state" id="emptyState">
+          <div class="big">Belum ada data untuk dicocokkan</div>
+          <div>Upload kedua berkas di pojok kanan atas — hasil ekstraksi &amp; pencocokan faktur akan tampil otomatis di sini.</div>
+        </div>`;
+      updateUploadStatus();
+    }
+
+    function saveState() {
+      try {
+        const data = {
+          laporanName: state.laporanName,
+          penjualanName: state.penjualanName,
+          RAW_DATA: RAW_DATA,
+          AVAILABLE_MONTHS: AVAILABLE_MONTHS,
+          CURRENT_BULAN: CURRENT_BULAN
+        };
+        localStorage.setItem(STATE_KEY, JSON.stringify(data));
+      } catch(e) {}
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STATE_KEY);
+        if (!raw) return false;
+        const data = JSON.parse(raw);
+        if (!data.RAW_DATA) return false;
+        state.laporanName = data.laporanName || '';
+        state.penjualanName = data.penjualanName || '';
+        RAW_DATA = data.RAW_DATA;
+        AVAILABLE_MONTHS = data.AVAILABLE_MONTHS || [];
+        CURRENT_BULAN = data.CURRENT_BULAN || 'all';
+        if (state.laporanName) {
+          const lbl = document.getElementById('dz-laporan-file');
+          lbl.textContent = state.laporanName; lbl.classList.add('show');
+          document.getElementById('dz-laporan').classList.add('loaded');
+        }
+        if (state.penjualanName) {
+          const lbl = document.getElementById('dz-penjualan-file');
+          lbl.textContent = state.penjualanName; lbl.classList.add('show');
+          document.getElementById('dz-penjualan').classList.add('loaded');
+        }
+        loadOverrides();
+        applyFilterAndRender();
+        return true;
+      } catch(e) { return false; }
+    }
+
+    /* ============================================================
+       PROSES UTAMA
+       ============================================================ */
+    function processAll() {
+      let piutang = [], cashMasuk = [], penjualanTempo = [], penjualanCash = [];
+      if (state.laporan) {
+        for (const sn of state.laporan.SheetNames) {
+          if (!isSheetHarian(sn)) continue;
+          const rows = sheetRows(state.laporan.Sheets[sn]);
+          const { piutang: p, cash: c } = extractFromSheetHarian(rows, sn);
+          piutang = piutang.concat(p);
+          cashMasuk = cashMasuk.concat(c);
+        }
+      }
+      if (state.penjualan) {
+        for (const sn of state.penjualan.SheetNames) {
+          const rows = sheetRows(state.penjualan.Sheets[sn]);
+          const { tempo: t, cash: c } = extractFromPenjualanSheet(rows);
+          penjualanTempo = penjualanTempo.concat(t);
+          penjualanCash = penjualanCash.concat(c);
+        }
+      }
+      RAW_DATA = { piutang, cashMasuk, penjualanTempo, penjualanCash };
+      const semuaBulan = new Set();
+      [...piutang, ...cashMasuk, ...penjualanTempo, ...penjualanCash].forEach(r => { if (r._bln) semuaBulan.add(r._bln); });
+      AVAILABLE_MONTHS = [...semuaBulan].sort();
+      CURRENT_BULAN = 'all';
+      loadOverrides();
+      applyFilterAndRender();
+      saveState();
+    }
+
+    function applyFilterAndRender() {
+      if (!RAW_DATA) return;
+      const b = CURRENT_BULAN;
+      const filt = arr => (b === 'all') ? arr : arr.filter(r => r._bln === b);
+      const piutang = filt(RAW_DATA.piutang);
+      const cashMasuk = filt(RAW_DATA.cashMasuk);
+      const penjualanTempo = filt(RAW_DATA.penjualanTempo);
+      const penjualanCash = filt(RAW_DATA.penjualanCash);
+      const cekCash = bandingkanFaktur(cashMasuk, 'Cash Dropping', penjualanCash, 'Penjualan Cash');
+      const cekTempo = bandingkanFaktur(piutang, 'Piutang Tempo', penjualanTempo, 'Penjualan Tempo');
+      LAST_RESULT = { piutang, cashMasuk, penjualanTempo, penjualanCash, cekCash, cekTempo };
+      render(LAST_RESULT);
+      saveState();
+    }
+
+    /* ============================================================
+       RENDER
+       ============================================================ */
+    function esc(v) {
+      if (v === null || v === undefined) return '';
+      return String(v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+    }
+
+    function countStatus(rows, tabKey) {
+      let cocok = 0, tidak = 0, batal = 0;
+      for (const r of rows) {
+        const eff = getEffectiveStatus(r, tabKey);
+        if (eff === 'COCOK') cocok++;
+        else if (eff === 'BATAL') batal++;
+        else tidak++;
+      }
+      return { cocok, tidak, batal };
+    }
+
+    function renderTableWithPagination(container, rows, baseColumns, tabKey) {
+      const ROWS_PER_PAGE = 10;
+      let currentPage = 1;
+      const wrap = document.createElement('div');
+
+      const salesCols = baseColumns.filter(c => c.startsWith('Sales di'));
+      const salesSet = new Set();
+      if (salesCols.length) {
+        for (const r of rows) {
+          for (const sc of salesCols) {
+            const v = r[sc];
+            if (v !== null && v !== undefined && String(v).trim() !== '') salesSet.add(String(v).trim());
+          }
+        }
+      }
+      const salesOptions = [...salesSet].sort((a, b) => a.localeCompare(b));
+
+      const toolbar = document.createElement('div');
+      toolbar.className = 'toolbar';
+      const total = rows.length;
+      const c = countStatus(rows, tabKey);
+      toolbar.innerHTML = `
+        <button class="chip active" data-f="all">Semua (${total})</button>
+        <button class="chip" data-f="ok">Cocok (${c.cocok})</button>
+        <button class="chip" data-f="no">Tidak Cocok (${c.tidak})</button>
+        <button class="chip" data-f="batal">Batal (${c.batal})</button>
+        ${salesOptions.length ? `<select class="sales-filter">
+          <option value="all">Semua Sales</option>
+          ${salesOptions.map(s => `<option value="${esc(s)}">${esc(s)}</option>`).join('')}
+        </select>` : ''}
+        <input class="search" type="text" placeholder="Cari No. Faktur…">
+      `;
+      wrap.appendChild(toolbar);
+
+      const scroll = document.createElement('div');
+      scroll.className = 'table-scroll';
+      const table = document.createElement('table');
+      table.className = 'ledger';
+      table.innerHTML = `<thead></thead><tbody></tbody>`;
+      scroll.appendChild(table);
+      wrap.appendChild(scroll);
+
+      const paginationDiv = document.createElement('div');
+      paginationDiv.className = 'pagination';
+      wrap.appendChild(paginationDiv);
+
+      let currentFilter = 'all';
+      let currentQuery = '';
+      let currentSales = 'all';
+
+      function getFilteredData() {
+        let data = rows;
+        const eff = r => getEffectiveStatus(r, tabKey);
+        if (currentFilter === 'ok') data = data.filter(r => eff(r) === 'COCOK');
+        else if (currentFilter === 'no') data = data.filter(r => eff(r) === 'TIDAK COCOK');
+        else if (currentFilter === 'batal') data = data.filter(r => eff(r) === 'BATAL');
+        if (currentSales !== 'all' && salesCols.length) {
+          data = data.filter(r => salesCols.some(sc => normalisasiSales(r[sc]) === normalisasiSales(currentSales)));
+        }
+        if (currentQuery.trim()) {
+          const q = currentQuery.trim().toUpperCase();
+          data = data.filter(r => String(r['No Faktur']).toUpperCase().includes(q));
+        }
+        return data;
+      }
+
+      function draw() {
+        const filtered = getFilteredData();
+        const totalFiltered = filtered.length;
+        const totalPagesFiltered = Math.max(1, Math.ceil(totalFiltered / ROWS_PER_PAGE));
+        if (currentPage > totalPagesFiltered) currentPage = totalPagesFiltered;
+        const start = (currentPage - 1) * ROWS_PER_PAGE;
+        const end = Math.min(start + ROWS_PER_PAGE, totalFiltered);
+        const pageData = filtered.slice(start, end);
+
+        const showEdit = (currentFilter === 'no' || currentFilter === 'batal');
+        let displayCols;
+        if (showEdit) {
+          displayCols = [...baseColumns, 'Keterangan', 'Aksi'];
+        } else {
+          displayCols = [...baseColumns];
+        }
+
+        const thead = table.querySelector('thead');
+        thead.innerHTML = `<tr>${displayCols.map(c => `<th class="mono">${esc(c)}</th>`).join('')}</tr>`;
+
+        const tbody = table.querySelector('tbody');
+        if (!pageData.length) {
+          tbody.innerHTML = `<tr class="empty-row"><td colspan="${displayCols.length}">Tidak ada baris yang cocok dengan filter ini.</td></tr>`;
+        } else {
+          tbody.innerHTML = pageData.map(r => {
+            const eff = getEffectiveStatus(r, tabKey);
+            const key = tabKey + '_' + r['No Faktur'];
+            let stampHtml = '';
+            if (eff === 'BATAL') stampHtml = `<span class="stamp batal">Batal</span>`;
+            else if (eff === 'COCOK' && OVERRIDES[key]?.status) stampHtml = `<span class="stamp ok">Cocok (manual)</span>`;
+            else if (eff === 'COCOK') stampHtml = `<span class="stamp ok">Cocok</span>`;
+            else stampHtml = `<span class="stamp no">Tidak Cocok</span>`;
+
+            const dataCells = baseColumns.map(c => {
+              if (c === 'Status') return `<td>${stampHtml}</td>`;
+              if (c === 'Sales Cocok') {
+                const sv = r[c];
+                let salesStamp;
+                if (sv === 'SESUAI') salesStamp = `<span class="stamp ok">Sesuai</span>`;
+                else if (sv === 'BEDA') salesStamp = `<span class="stamp no">Beda</span>`;
+                else salesStamp = `<span class="mono">-</span>`;
+                return `<td>${salesStamp}</td>`;
+              }
+              return `<td class="mono">${esc(r[c] ?? '')}</td>`;
+            }).join('');
+
+            let extraCells = '';
+            if (showEdit) {
+              const notes = getNotes(r, tabKey);
+              const selOpts = `
+                <option value="">Sistem</option>
+                <option value="COCOK" ${eff === 'COCOK' && OVERRIDES[key]?.status ? 'selected' : ''}>Cocok (Manual)</option>
+                <option value="BATAL" ${eff === 'BATAL' ? 'selected' : ''}>Batal</option>
+              `;
+              const sel = `<select class="override-select" data-key="${esc(key)}">${selOpts}</select>`;
+              const noteInput = `<input class="note-input" data-key="${esc(key)}" value="${esc(notes)}" placeholder="Keterangan..." style="width:100%;">`;
+              extraCells = `<td>${noteInput}</td><td>${sel}</td>`;
+            }
+
+            return `<tr>${dataCells}${extraCells}</tr>`;
+          }).join('');
+        }
+
+        const totalPagesDisplay = Math.max(1, Math.ceil(totalFiltered / ROWS_PER_PAGE));
+        let pagHTML = '';
+        pagHTML += `<button class="page-prev" ${currentPage<=1?'disabled':''}>&#8249;</button>`;
+        for (let i=1; i<=totalPagesDisplay; i++) {
+          pagHTML += `<button class="page-num ${i===currentPage?'active':''}" data-page="${i}">${i}</button>`;
+        }
+        pagHTML += `<button class="page-next" ${currentPage>=totalPagesDisplay?'disabled':''}>&#8250;</button>`;
+        pagHTML += `<span class="info">${start+1}–${Math.min(end,totalFiltered)} dari ${totalFiltered}</span>`;
+        paginationDiv.innerHTML = pagHTML;
+
+        paginationDiv.querySelectorAll('.page-prev, .page-next, .page-num').forEach(btn => {
+          btn.addEventListener('click', () => {
+            if (btn.classList.contains('page-prev') && currentPage > 1) { currentPage--; draw(); }
+            else if (btn.classList.contains('page-next') && currentPage < totalPagesDisplay) { currentPage++; draw(); }
+            else if (btn.classList.contains('page-num')) {
+              currentPage = parseInt(btn.dataset.page);
+              draw();
+            }
+          });
+        });
+
+        if (showEdit) {
+          table.querySelectorAll('.override-select').forEach(sel => {
+            sel.removeEventListener('change', handleOverrideChange);
+            sel.addEventListener('change', handleOverrideChange);
+          });
+          table.querySelectorAll('.note-input').forEach(inp => {
+            inp.removeEventListener('change', handleNoteChange);
+            inp.addEventListener('change', handleNoteChange);
+          });
+        }
+      }
+
+      function handleOverrideChange(e) {
+        const key = this.dataset.key;
+        const val = this.value;
+        const faktur = key.substring(key.indexOf('_') + 1);
+        const row = rows.find(r => r['No Faktur'] === faktur);
+        if (!row) return;
+        const notes = getNotes(row, tabKey);
+        setOverride(row, tabKey, val || null, notes);
+        const newCounts = countStatus(rows, tabKey);
+        const chips = toolbar.querySelectorAll('.chip');
+        chips.forEach(chip => {
+          const f = chip.dataset.f;
+          if (f === 'all') chip.textContent = `Semua (${rows.length})`;
+          else if (f === 'ok') chip.textContent = `Cocok (${newCounts.cocok})`;
+          else if (f === 'no') chip.textContent = `Tidak Cocok (${newCounts.tidak})`;
+          else if (f === 'batal') chip.textContent = `Batal (${newCounts.batal})`;
+        });
+        draw();
+      }
+
+      function handleNoteChange(e) {
+        const key = this.dataset.key;
+        const val = this.value;
+        const faktur = key.substring(key.indexOf('_') + 1);
+        const row = rows.find(r => r['No Faktur'] === faktur);
+        if (!row) return;
+        const currentStatus = OVERRIDES[key]?.status || null;
+        setOverride(row, tabKey, currentStatus, val || null);
+      }
+
+      toolbar.querySelectorAll('.chip').forEach(btn => {
+        btn.addEventListener('click', () => {
+          toolbar.querySelectorAll('.chip').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          currentFilter = btn.dataset.f;
+          currentPage = 1;
+          draw();
+        });
+      });
+
+      toolbar.querySelector('.search').addEventListener('input', e => {
+        currentQuery = e.target.value;
+        currentPage = 1;
+        draw();
+      });
+
+      const salesFilterEl = toolbar.querySelector('.sales-filter');
+      if (salesFilterEl) {
+        salesFilterEl.addEventListener('change', e => {
+          currentSales = e.target.value;
+          currentPage = 1;
+          draw();
+        });
+      }
+
+      draw();
+      container.appendChild(wrap);
+    }
+
+    function renderRawTable(rows, columns, matchSet) {
+      const scroll = document.createElement('div');
+      scroll.className = 'table-scroll';
+      const table = document.createElement('table');
+      table.className = 'ledger';
+      const thead = '<thead><tr>' + columns.map(c=>`<th class="mono">${esc(c)}</th>`).join('') + '</tr></thead>';
+      let tbody;
+      if (!rows.length) {
+        tbody = `<tbody><tr class="empty-row"><td colspan="${columns.length}">Tidak ada data.</td></tr></tbody>`;
+      } else {
+        tbody = '<tbody>' + rows.map(r => {
+          const no = normalisasiNoFaktur(r['No Faktur']);
+          const isMatch = matchSet ? matchSet.has(no) : true;
+          const cls = isMatch ? '' : 'mismatch';
+          return `<tr class="${cls}">` + columns.map(c => `<td class="mono">${esc(r[c])}</td>`).join('') + '</tr>';
+        }).join('') + '</tbody>';
+      }
+      table.innerHTML = thead + tbody;
+      scroll.appendChild(table);
+      return scroll;
+    }
+
+    function render(result) {
+      const { piutang, cashMasuk, penjualanTempo, penjualanCash, cekCash, cekTempo } = result;
+      const root = document.getElementById('results');
+      root.innerHTML = '';
+
+      // Month filter
+      if (AVAILABLE_MONTHS.length > 1) {
+        const filterBar = document.createElement('div');
+        filterBar.className = 'month-filter';
+        filterBar.innerHTML = `
+          <label for="bulanSelect">Bulan</label>
+          <select id="bulanSelect">
+            <option value="all">Semua Bulan</option>
+            ${AVAILABLE_MONTHS.map(m => `<option value="${m}">${NAMA_BULAN[m] || m}</option>`).join('')}
+          </select>
+        `;
+        root.appendChild(filterBar);
+        const select = filterBar.querySelector('select');
+        select.value = CURRENT_BULAN;
+        select.addEventListener('change', e => {
+          CURRENT_BULAN = e.target.value;
+          applyFilterAndRender();
+        });
+      }
+
+      // Tabs
+      const tabsContainer = document.createElement('div');
+      tabsContainer.className = 'tabs-container';
+      tabsContainer.innerHTML = `
+        <div class="tabs-header">
+          <button class="tab-btn active" data-tab="tab-cash">Cash Dropping</button>
+          <button class="tab-btn" data-tab="tab-tempo">Piutang Tempo</button>
+        </div>
+        <div class="tab-pane active" id="tab-cash"></div>
+        <div class="tab-pane" id="tab-tempo"></div>
+      `;
+      root.appendChild(tabsContainer);
+
+      // Cash tab
+      const cashPane = document.getElementById('tab-cash');
+      const cashHeader = document.createElement('div');
+      cashHeader.className = 'block-head';
+      cashHeader.innerHTML =
+        `<h2 style="font-weight:400;">Cek Cash Dropping ↔ Penjualan Cash</h2><span class="sub">Uang cash yang diterima dicocokkan dengan faktur cash yang terbit</span>`;
+      cashPane.appendChild(cashHeader);
+      renderTableWithPagination(cashPane, cekCash, ['No Faktur', 'Tanggal Faktur', 'No Faktur di Cash Dropping', 'Sales di Cash Dropping', 'No Faktur di Penjualan Cash', 'Sales di Penjualan Cash', 'Status', 'Sales Cocok'], 'tabCash');
+
+      // Tempo tab
+      const tempoPane = document.getElementById('tab-tempo');
+      const tempoHeader = document.createElement('div');
+      tempoHeader.className = 'block-head';
+      tempoHeader.innerHTML =
+        `<h2 style="font-weight:400;">Cek Piutang Tempo ↔ Penjualan Tempo</h2><span class="sub">Piutang yang sudah ditagih dicocokkan dengan faktur tempo yang terbit</span>`;
+      tempoPane.appendChild(tempoHeader);
+      renderTableWithPagination(tempoPane, cekTempo, ['No Faktur', 'Tanggal Faktur', 'No Faktur di Piutang Tempo', 'Sales di Piutang Tempo', 'No Faktur di Penjualan Tempo', 'Sales di Penjualan Tempo', 'Status', 'Sales Cocok'], 'tabTempo');
+
+      // Tab switching
+      tabsContainer.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          tabsContainer.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          tabsContainer.querySelectorAll('.tab-pane').forEach(p => p.classList.remove('active'));
+          document.getElementById(btn.dataset.tab).classList.add('active');
+        });
+      });
+
+      // Raw data with mismatch highlight
+      const secRaw = document.createElement('section');
+      secRaw.className = 'block';
+      secRaw.innerHTML =
+        `<div class="block-head"><h2>Data Mentah Hasil Ekstraksi</h2><span class="sub">Baris dengan latar merah muda = tidak memiliki pasangan</span></div>`;
+      root.appendChild(secRaw);
+
+      const cashNormSet = new Set(cashMasuk.map(r => normalisasiNoFaktur(r['No Faktur'])));
+      const penjualanCashNormSet = new Set(penjualanCash.map(r => normalisasiNoFaktur(r['No Faktur'])));
+      const piutangNormSet = new Set(piutang.map(r => normalisasiNoFaktur(r['No Faktur'])));
+      const penjualanTempoNormSet = new Set(penjualanTempo.map(r => normalisasiNoFaktur(r['No Faktur'])));
+
+      const rawDefs = [
+        ['Piutang Tempo (Uang Masuk)', piutang, ['Sheet','No Faktur','Tanggal Faktur','Nama Toko','Sales/Dropping'], penjualanTempoNormSet],
+        ['Cash Dropping (Uang Masuk)', cashMasuk, ['Sheet','No Faktur','Tanggal Faktur','Nama Toko','Sales/Dropping'], penjualanCashNormSet],
+        ['Penjualan Tempo (Faktur Terbit)', penjualanTempo, ['No Faktur','Tanggal Faktur','Sales','Customer'], piutangNormSet],
+        ['Penjualan Cash (Faktur Terbit)', penjualanCash, ['No Faktur','Tanggal Faktur','Sales','Customer'], cashNormSet],
+      ];
+      for (const [title, rows, cols, matchSet] of rawDefs) {
+        const det = document.createElement('details');
+        det.className = 'raw';
+        const summary = document.createElement('summary');
+        summary.textContent = `${title} — ${rows.length} baris`;
+        det.appendChild(summary);
+        det.appendChild(renderRawTable(rows, cols, matchSet));
+        secRaw.appendChild(det);
+      }
+
+      // ============================================================
+      // DOWNLOAD GROUP dengan 3 pilihan
+      // ============================================================
+      const dlGroup = document.createElement('div');
+      dlGroup.innerHTML = `
+        <p class="priv-note">Pilih data yang ingin diunduh:</p>
+        <div class="download-group">
+          <button class="download-btn" data-choice="all">📥 Unduh Semua</button>
+          <button class="download-btn cash" data-choice="cash">💰 Unduh Cash</button>
+          <button class="download-btn piutang" data-choice="piutang">📋 Unduh Piutang</button>
+        </div>
+      `;
+      root.appendChild(dlGroup);
+
+      // Event listeners untuk tombol download
+      dlGroup.querySelectorAll('.download-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const choice = btn.dataset.choice;
+          downloadResult(LAST_RESULT, choice);
+        });
+      });
+    }
+
+    /* ============================================================
+       DOWNLOAD FUNGSI dengan pilihan
+       ============================================================ */
+    function downloadResult(result, choice = 'all') {
+      const { piutang, cashMasuk, penjualanTempo, penjualanCash, cekCash, cekTempo } = result;
+      const wb = XLSX.utils.book_new();
+
+      function addSheet(rows, name, columns) {
+        const data = rows.map(r => {
+          const o = {};
+          for (const c of columns) o[c] = r[c] ?? '';
+          return o;
+        });
+        const ws = data.length ? XLSX.utils.json_to_sheet(data, { header: columns }) : XLSX.utils.aoa_to_sheet([columns]);
+        XLSX.utils.book_append_sheet(wb, ws, name);
+      }
+
+      if (choice === 'all') {
+        addSheet(piutang, 'Piutang Tempo', ['Sheet','No Faktur','Tanggal Faktur','Nama Toko','Sales/Dropping']);
+        addSheet(cashMasuk, 'Cash Dropping', ['Sheet','No Faktur','Tanggal Faktur','Nama Toko','Sales/Dropping']);
+        addSheet(penjualanTempo, 'Penjualan Tempo', ['No Faktur','Tanggal Faktur','Sales','Customer']);
+        addSheet(penjualanCash, 'Penjualan Cash', ['No Faktur','Tanggal Faktur','Sales','Customer']);
+        addSheet(cekCash, 'Cek Cash (Cocok-TidakCocok)', ['No Faktur','Tanggal Faktur','No Faktur di Cash Dropping','Sales di Cash Dropping','No Faktur di Penjualan Cash','Sales di Penjualan Cash','Status','Sales Cocok']);
+        addSheet(cekTempo, 'Cek Piutang Tempo', ['No Faktur','Tanggal Faktur','No Faktur di Piutang Tempo','Sales di Piutang Tempo','No Faktur di Penjualan Tempo','Sales di Penjualan Tempo','Status','Sales Cocok']);
+      } else if (choice === 'cash') {
+        addSheet(cashMasuk, 'Cash Dropping', ['Sheet','No Faktur','Tanggal Faktur','Nama Toko','Sales/Dropping']);
+        addSheet(penjualanCash, 'Penjualan Cash', ['No Faktur','Tanggal Faktur','Sales','Customer']);
+        addSheet(cekCash, 'Cek Cash', ['No Faktur','Tanggal Faktur','No Faktur di Cash Dropping','Sales di Cash Dropping','No Faktur di Penjualan Cash','Sales di Penjualan Cash','Status','Sales Cocok']);
+      } else if (choice === 'piutang') {
+        addSheet(piutang, 'Piutang Tempo', ['Sheet','No Faktur','Tanggal Faktur','Nama Toko','Sales/Dropping']);
+        addSheet(penjualanTempo, 'Penjualan Tempo', ['No Faktur','Tanggal Faktur','Sales','Customer']);
+        addSheet(cekTempo, 'Cek Piutang Tempo', ['No Faktur','Tanggal Faktur','No Faktur di Piutang Tempo','Sales di Piutang Tempo','No Faktur di Penjualan Tempo','Sales di Penjualan Tempo','Status','Sales Cocok']);
+      }
+
+      const today = new Date();
+      const stamp = `${today.getFullYear()}${String(today.getMonth()+1).padStart(2,'0')}${String(today.getDate()).padStart(2,'0')}`;
+      let filename = `hasil_ekstrak_faktur_${stamp}`;
+      if (choice === 'cash') filename += '_cash';
+      else if (choice === 'piutang') filename += '_piutang';
+      XLSX.writeFile(wb, filename + '.xlsx');
+    }
+
+    /* ============================================================
+       INISIALISASI
+       ============================================================ */
+    const restored = loadState();
+    if (!restored) {
+      loadOverrides();
+    }
+    console.log(restored ? '✅ State berhasil dipulihkan' : 'ℹ️ Tidak ada state tersimpan, menunggu upload.');
+  </script>
+</body>
+</html>
